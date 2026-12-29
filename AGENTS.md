@@ -23,7 +23,7 @@ These will trip you up before anything else does:
 1. **The field for a subject's user is `owner`, never `user`.** Using `user` in a query crashes the request.
 2. **Both `.env` files must exist before anything runs.** They are not in the repo. See [Local setup](#local-setup).
 3. **The timetable is API only.** The endpoints work, but no page uses them.
-4. **`DEBUG` is hardcoded to `True`**, in production too. See [Known issues](#known-issues).
+4. **The backend cannot start without its database.** Render runs `migrate` before Gunicorn, so if the Supabase project is paused, the whole API goes down. See [Deployment](#deployment).
 
 ## Layout
 
@@ -80,8 +80,8 @@ SECRET_KEY=any-long-random-string
 |---|---|
 | `DATABASE_URL` | Required; there is no fallback database. Settings force `ssl_require=True`, so a local Postgres without SSL is refused, and SQLite is not supported as configured. |
 | `SECRET_KEY` | Falls back to an insecure hardcoded value if missing. Also signs the JWTs. |
-| `RENDER` | Set by Render. When present, `ALLOWED_HOSTS` switches to the production hosts. |
-| `DEBUG` | **Ignored.** `settings.py` hardcodes `DEBUG = True`. |
+| `RENDER` | Set by Render. When present, `ALLOWED_HOSTS` switches to the production hosts, `DEBUG` is forced off, and the localhost CORS origin is left out. |
+| `DEBUG` | Optional, local only. On by default; set `DEBUG=False` to turn it off. Ignored on Render, where it is always off. |
 
 Check which database `DATABASE_URL` points to before running `migrate` or creating test data. It may be the live Supabase one.
 
@@ -192,7 +192,6 @@ The API errors below were confirmed by running the backend on Python 3.11 with a
 
 **Security**
 
-- `DEBUG = True` is hardcoded, so production error pages can expose settings and code paths.
 - The `SECRET_KEY` fallback is public in this repo. If production ever ran without the variable, anyone could forge login tokens.
 - Logging out in the frontend would not blacklist the refresh token, because `accounts/logout/` is never called.
 
@@ -218,9 +217,9 @@ The API errors below were confirmed by running the backend on Python 3.11 with a
 
 The repo holds little deployment config: only the `Procfile`. Build commands and environment variables live in the Render and Vercel dashboards.
 
-- **Backend (Render)**: needs `DATABASE_URL` and `SECRET_KEY`. Run `migrate` on deploy, and `collectstatic` when static files change. A new host must be added to `ALLOWED_HOSTS`.
-- **Database (Supabase)**: use the connection pooler on port 6543. The README notes that direct connections failed on Render because of IPv6.
-- **Frontend (Vercel)**: needs `VITE_API_BASE_URL`, which is fixed at build time, so redeploy after changing it. There is no `vercel.json`, so check that opening `/dashboard` directly works; single-page apps need a rewrite to `index.html`.
+- **Backend (Render)**: needs `DATABASE_URL` and `SECRET_KEY`. The root directory is `backend/` and the start command is `python manage.py migrate && gunicorn backend.wsgi:application`; the `Procfile` is not used. `DEBUG` is off there, so errors show only in Render's logs. Run `collectstatic` and commit the result when static files change. Auto-deploy did not run after a push in December 2026, so check that each push deploys. A new host must be added to `ALLOWED_HOSTS`.
+- **Database (Supabase)**: free projects are paused when unused. The backend then fails to start with `tenant/user ... not found`. Resume the project in Supabase and wait until it shows Healthy before starting the backend. Use the connection pooler on port 6543. The README notes that direct connections failed on Render because of IPv6.
+- **Frontend (Vercel)**: needs `VITE_API_BASE_URL`, which is fixed at build time, so redeploy after changing it. `frontend/vercel.json` sends every path that is not a file to `index.html`, so refreshing a page like `/dashboard` works.
 - **A new frontend URL** must be added to both `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`.
 
 ## README inaccuracies
@@ -228,5 +227,4 @@ The repo holds little deployment config: only the `Procfile`. Build commands and
 - It says React 18; the project uses React 19.
 - It lists `GET` and `POST /api/v1/attendance/`; neither exists. Use the `mark/` and `records/` paths above.
 - It lists timetable management as a feature; only the API exists, with no UI.
-- It lists `DEBUG` as an environment variable; the code ignores it.
 - Its backend commands use plain `python` and `pip`; on this laptop use the commands above.

@@ -20,7 +20,8 @@ DATABASES = {
 
 # Security & Debug
 SECRET_KEY = os.environ.get("SECRET_KEY", "django-insecure-local-dev-key-only")
-DEBUG = True
+# Always off on Render. Locally it is on unless .env sets DEBUG=False.
+DEBUG = not os.environ.get("RENDER") and os.environ.get("DEBUG", "True").lower() == "true"
 if os.environ.get('RENDER'):
     ALLOWED_HOSTS = [
         "attendance-tracker-2-87hz.onrender.com",
