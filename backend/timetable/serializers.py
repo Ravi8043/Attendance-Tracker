@@ -18,4 +18,5 @@ class TimetableSerializer(serializers.ModelSerializer):
             "start_time",
             "end_time",
         ]
-        read_only_fields = ["id"]
+        # subject comes from the URL, not the request body
+        read_only_fields = ["id", "subject"]

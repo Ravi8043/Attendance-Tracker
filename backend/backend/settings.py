@@ -69,6 +69,8 @@ MIDDLEWARE = [
 CORS_ALLOWED_ORIGINS = [
     "https://attendancetracker-bay.vercel.app",
 ]
+if not os.environ.get("RENDER"):
+    CORS_ALLOWED_ORIGINS.append("http://localhost:5173")  # Vite dev server
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = [
     "accept",

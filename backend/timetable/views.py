@@ -1,5 +1,6 @@
 from datetime import date
 
+from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -19,12 +20,20 @@ class BulkAddTimetableView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, subject_id):
-        subject = Subject.objects.get(id=subject_id, user=request.user)
+        subject = get_object_or_404(Subject, id=subject_id, owner=request.user)
         days = request.data.get("days", [])
 
         if not isinstance(days, list) or not days:
             return Response(
                 {"detail": "Please provide a non-empty list of days."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Check every day before deleting anything
+        invalid = [day for day in days if day not in Timetable.DayOfWeek.values]
+        if invalid:
+            return Response(
+                {"detail": f"Invalid days: {invalid}. Use MON, TUE, WED, THU, FRI, SAT or SUN."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -50,9 +59,10 @@ class AddTimetableView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, subject_id):
-        subject = Subject.objects.get(
+        subject = get_object_or_404(
+            Subject,
             id=subject_id,
-            user=request.user
+            owner=request.user
         )
 
         serializer = TimetableSerializer(data=request.data)
@@ -79,9 +89,10 @@ class SubjectTimetableView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request, subject_id):
-        subject = Subject.objects.get(
+        subject = get_object_or_404(
+            Subject,
             id=subject_id,
-            user=request.user
+            owner=request.user
         )
 
         timetable = Timetable.objects.filter(subject=subject)
@@ -97,7 +108,7 @@ class TodayClassesView(APIView):
         today_code = date.today().strftime("%a").upper()[:3]
 
         timetable = Timetable.objects.filter(
-            subject__user=request.user,
+            subject__owner=request.user,
             day_of_week=today_code
         )
 
